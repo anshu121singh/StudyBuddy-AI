@@ -33,6 +33,7 @@ DEFAULT_STATE = {
     "summary": None,
 
     "quiz": None,
+    "quiz_cache_key": None,
     "quiz_answers": {},
     "quiz_submitted": False,
     "quiz_scored": False,
@@ -434,6 +435,7 @@ if (
             st.session_state.summary = None
 
             st.session_state.quiz = None
+            st.session_state.quiz_cache_key = None
             st.session_state.quiz_answers = {}
             st.session_state.quiz_submitted = False
 
@@ -703,38 +705,68 @@ with tab_quiz:
         key="quiz_button"
     ):
 
-        st.session_state.quiz = None
+        # Create a unique cache key for:
+        # PDF content + question count + difficulty
+        quiz_cache_key = (
+            f"{hash(text)}_"
+            f"{question_count}_"
+            f"{quiz_difficulty}"
+        )
+
+        # Reset only the attempt/result state.
+        # Keep the generated quiz available for reuse.
         st.session_state.quiz_answers = {}
         st.session_state.quiz_submitted = False
         st.session_state.quiz_scored = False
 
-        with st.spinner(
-            f"🧠 Creating {question_count} "
-            f"{quiz_difficulty.lower()} questions..."
+        # Reuse the existing quiz when the PDF and settings
+        # are identical. This avoids an unnecessary Gemini call.
+        if (
+            st.session_state.quiz
+            and st.session_state.quiz_cache_key == quiz_cache_key
         ):
 
-            try:
+            st.info(
+                "♻️ Reusing your existing quiz — "
+                "no new AI request needed."
+            )
 
-                quiz = generate_quiz(
-                    text,
-                    question_count=question_count,
-                    difficulty=quiz_difficulty
-                )
+        else:
 
-                st.session_state.quiz = (
-                    quiz
-                    if quiz
-                    else []
-                )
+            with st.spinner(
+                f"🧠 Creating {question_count} "
+                f"{quiz_difficulty.lower()} questions..."
+            ):
 
-            except Exception as e:
+                try:
 
-                st.session_state.quiz = []
+                    quiz = generate_quiz(
+                        text,
+                        question_count=question_count,
+                        difficulty=quiz_difficulty
+                    )
 
-                st.error(
-                    f"❌ Quiz generation failed: "
-                    f"{str(e)}"
-                )
+                    st.session_state.quiz = (
+                        quiz
+                        if quiz
+                        else []
+                    )
+
+                    # Save the cache key only after
+                    # successful quiz generation.
+                    if quiz:
+                        st.session_state.quiz_cache_key = (
+                            quiz_cache_key
+                        )
+
+                except Exception as e:
+
+                    st.session_state.quiz = []
+
+                    st.error(
+                        f"❌ Quiz generation failed: "
+                        f"{str(e)}"
+                    )
 
 
     # -----------------------------------------------------

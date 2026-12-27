@@ -15,7 +15,7 @@ from utils.gemini_client import (
 # =========================================================
 
 MAX_INPUT_LENGTH = 12000
-MAX_RETRIES = 1
+MAX_RETRIES = 0
 MAX_QUESTIONS = 15
 
 
